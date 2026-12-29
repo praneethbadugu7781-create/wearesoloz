@@ -32,7 +32,7 @@ import { Button } from "@/components/ui/button";
 import Reveal, { SectionLabel } from "@/components/Reveal";
 import TermsModal from "./TermsModal";
 import SuccessModal from "./SuccessModal";
-import { getOptimizedImageUrl } from "@/lib/utils";
+import { getOptimizedImageUrl, isUpcomingTrip } from "@/lib/utils";
 import { useLanguage } from "@/lib/LanguageContext";
 import { submitPayUForm } from "@/lib/payu";
 import { jsPDF } from "jspdf";
@@ -365,6 +365,7 @@ export default function TripDetailClient({ trip }: TripDetailClientProps) {
   const [showTerms, setShowTerms] = useState(false);
   const [showSuccess, setShowSuccess] = useState(false);
   const [waUrl, setWaUrl] = useState("");
+  const isCompletedTrip = Boolean(trip.isCompleted) || !isUpcomingTrip(trip);
   const [bookingAction, setBookingAction] = useState<"payu" | "whatsapp">("payu");
 
   const batches = (trip.batches || []).filter((b: any) => b && (b.startDate || b.endDate));
@@ -1072,9 +1073,22 @@ export default function TripDetailClient({ trip }: TripDetailClientProps) {
           <div>
             <form onSubmit={submit} data-testid="trip-join-form" className="bg-white rounded-3xl p-6 md:p-8 border border-stone-200/90 shadow-xl sticky top-28 space-y-4">
               <div className="flex flex-col gap-4 border-b border-stone-100 pb-4">
+                {isCompletedTrip && (
+                  <div className="rounded-2xl bg-emerald-50 border border-emerald-200/80 p-3.5 flex items-start gap-2.5">
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+                    <div className="text-xs text-emerald-900 leading-relaxed">
+                      <strong className="block font-bold">Batch Successfully Completed</strong>
+                      Online booking is closed for this past date. Request the next upcoming batch below and we&apos;ll notify you first!
+                    </div>
+                  </div>
+                )}
                 <div className="flex items-start justify-between gap-2">
                   <div>
-                    <div className="text-[10px] uppercase tracking-widest text-[#ea580c] font-black">{locale === "te" ? "ఈ ట్రిప్ కోసం విచారించండి" : locale === "hi" ? "इस यात्रा के लिए पूछताछ करें" : "Inquire for this Trip"}</div>
+                    <div className="text-[10px] uppercase tracking-widest text-[#ea580c] font-black">
+                      {isCompletedTrip
+                        ? (locale === "te" ? "తదుపరి బ్యాచ్ కోసం అభ్యర్థించండి" : locale === "hi" ? "अगले बैच के लिए अनुरोध करें" : "Request Next Batch")
+                        : (locale === "te" ? "ఈ ట్రిప్ కోసం విచారించండి" : locale === "hi" ? "इस यात्रा के लिए पूछताछ करें" : "Inquire for this Trip")}
+                    </div>
                     <div className="font-sans text-3xl font-black text-stone-900 mt-1 tracking-tight">
                       {(() => {
                         const rawP = selectedBatch?.price || trip.price;
@@ -1245,36 +1259,60 @@ export default function TripDetailClient({ trip }: TripDetailClientProps) {
               </div>
 
               <div className="space-y-2.5 pt-2">
-                <Button
-                  type="button"
-                  disabled={submitting}
-                  onClick={(e) => submit(e, "payu")}
-                  data-testid="join-submit-payu"
-                  className="w-full gradient-orange text-white hover:opacity-95 rounded-full h-12 font-medium flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all"
-                >
-                  {submitting && bookingAction === "payu" ? (
-                    <span className="flex items-center gap-2">
-                      <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                      Initiating PayU Checkout...
-                    </span>
-                  ) : (
-                    <>
-                      <CreditCard className="w-4 h-4" />
-                      {locale === "te" ? "ఆన్‌లైన్ చెల్లించి సీటు పొందండి (PayU)" : locale === "hi" ? "ऑनलाइन भुगतान करें और सीट बुक करें (PayU)" : "Book & Pay Online (PayU)"}
-                    </>
-                  )}
-                </Button>
+                {isCompletedTrip ? (
+                  <>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={(e) => submit(e, "whatsapp")}
+                      data-testid="join-submit-whatsapp"
+                      className="w-full gradient-orange text-white hover:opacity-95 rounded-full h-12 font-semibold text-xs uppercase tracking-wider flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all"
+                    >
+                      <MessageCircle className="w-4 h-4" />
+                      {locale === "te" ? "తదుపరి బ్యాచ్ కోసం వాట్సాప్ చేయండి" : locale === "hi" ? "अगले बैच के लिए व्हाट्सएप करें" : "Request Next Batch via WhatsApp"}
+                    </button>
+                    <Link
+                      href="/upcoming-trips"
+                      className="w-full py-2.5 px-4 rounded-full border border-stone-200 bg-stone-50 text-stone-700 hover:bg-stone-100 font-semibold text-xs flex items-center justify-center gap-2 transition-all"
+                    >
+                      <span>{locale === "te" ? "రాబోయే ట్రిప్స్ చూడండి" : locale === "hi" ? "आगामी यात्राएं देखें" : "Explore Open Upcoming Trips"}</span>
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </Link>
+                  </>
+                ) : (
+                  <>
+                    <Button
+                      type="button"
+                      disabled={submitting}
+                      onClick={(e) => submit(e, "payu")}
+                      data-testid="join-submit-payu"
+                      className="w-full gradient-orange text-white hover:opacity-95 rounded-full h-12 font-medium flex items-center justify-center gap-2 shadow-md hover:shadow-lg transition-all"
+                    >
+                      {submitting && bookingAction === "payu" ? (
+                        <span className="flex items-center gap-2">
+                          <span className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                          Initiating PayU Checkout...
+                        </span>
+                      ) : (
+                        <>
+                          <CreditCard className="w-4 h-4" />
+                          {locale === "te" ? "ఆన్‌లైన్ చెల్లించి సీటు పొందండి (PayU)" : locale === "hi" ? "ऑनलाइन भुगतान करें और सीट बुक करें (PayU)" : "Book & Pay Online (PayU)"}
+                        </>
+                      )}
+                    </Button>
 
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={(e) => submit(e, "whatsapp")}
-                  data-testid="join-submit-whatsapp"
-                  className="w-full py-2.5 px-4 rounded-full border border-emerald-500/40 bg-emerald-50/60 text-emerald-800 hover:bg-emerald-100 font-semibold text-xs flex items-center justify-center gap-2 transition-all"
-                >
-                  <MessageCircle className="w-4 h-4 text-emerald-600" />
-                  {locale === "te" ? "వాట్సాప్ ద్వారా విచారించండి" : locale === "hi" ? "व्हाट्सएप द्वारा पूछताछ करें" : "Inquire / Reserve via WhatsApp"}
-                </button>
+                    <button
+                      type="button"
+                      disabled={submitting}
+                      onClick={(e) => submit(e, "whatsapp")}
+                      data-testid="join-submit-whatsapp"
+                      className="w-full py-2.5 px-4 rounded-full border border-emerald-500/40 bg-emerald-50/60 text-emerald-800 hover:bg-emerald-100 font-semibold text-xs flex items-center justify-center gap-2 transition-all"
+                    >
+                      <MessageCircle className="w-4 h-4 text-emerald-600" />
+                      {locale === "te" ? "వాట్సాప్ ద్వారా విచారించండి" : locale === "hi" ? "व्हाट्सएप द्वारा पूछताछ करें" : "Inquire / Reserve via WhatsApp"}
+                    </button>
+                  </>
+                )}
               </div>
             </form>
           </div>

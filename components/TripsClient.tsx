@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState } from "react";
-import { Search } from "lucide-react";
+import { Search, CheckCircle2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import Reveal, { SectionLabel } from "@/components/Reveal";
 import { TripCard } from "@/components/HomeClient";
@@ -75,7 +75,7 @@ const internationalDestinations = [
 // Partition trips into month groups, expanding each batch date (e.g. "August 2026", "September 2026")
 const partitionTripsByMonth = (tripsList: any[]) => {
   const groups: Record<string, any[]> = {};
-  
+
   // Pre-initialize 12 upcoming months starting from current month
   const startDate = new Date();
   for (let i = 0; i < 12; i++) {
@@ -90,7 +90,6 @@ const partitionTripsByMonth = (tripsList: any[]) => {
     const batches = (trip.batches || []).filter((b: any) => b && (b.startDate || b.endDate));
 
     if (batches.length > 0) {
-      // Loop over every batch for this trip
       batches.forEach((b: any) => {
         const batchStart = b.startDate || b.endDate;
         if (!batchStart) return;
@@ -126,7 +125,6 @@ const partitionTripsByMonth = (tripsList: any[]) => {
         }
       });
     } else if (isUpcomingTrip(trip)) {
-      // Single-date trip fallback
       const tripDate = new Date(trip.startDate || trip.date);
       if (!isNaN(tripDate.getTime())) {
         const monthLabel = tripDate.toLocaleString("en-US", { month: "long", year: "numeric" });
@@ -149,8 +147,8 @@ const partitionTripsByMonth = (tripsList: any[]) => {
 };
 
 export default function TripsClient({ initialTrips = [], showAyyapaTours = true }: TripsClientProps) {
-  const { t, locale } = useLanguage();
-  
+  const { locale } = useLanguage();
+
   const translateMonthToTelugu = (monthStr: string) => {
     const [m, y] = monthStr.split(" ");
     const months: Record<string, string> = {
@@ -175,7 +173,7 @@ export default function TripsClient({ initialTrips = [], showAyyapaTours = true 
   const [regionType, setRegionType] = useState<"domestic" | "international">("domestic");
   const [selectedState, setSelectedState] = useState("All");
   const [selectedCategory, setSelectedCategory] = useState("All");
-  const [subView, setSubView] = useState<"all" | "months">("all");
+  const [subView, setSubView] = useState<"upcoming" | "completed" | "months">("upcoming");
 
   const categoriesList = showAyyapaTours
     ? ["All", "Ayyapa Diksha", "Temples", "Treks", "Adventure"]
@@ -185,8 +183,8 @@ export default function TripsClient({ initialTrips = [], showAyyapaTours = true 
     if (catName === "All") return true;
     if (catName === "Ayyapa Diksha") {
       return Boolean(
-        t.isAyyapaTrip || 
-        (t.category && t.category.toLowerCase().includes("ayyapa")) || 
+        t.isAyyapaTrip ||
+        (t.category && t.category.toLowerCase().includes("ayyapa")) ||
         (t.destination && t.destination.toLowerCase().includes("sabarimala")) ||
         (t.title && t.title.toLowerCase().includes("ayyapa"))
       );
@@ -194,9 +192,11 @@ export default function TripsClient({ initialTrips = [], showAyyapaTours = true 
     return (t.category || "Adventure").toLowerCase() === catName.toLowerCase();
   };
 
-  // Filter only upcoming trips (where date or batch date >= today) and sort chronologically
-  const upcomingTripsOnly = initialTrips.filter((t) => isUpcomingTrip(t));
-  const sortedTrips = [...upcomingTripsOnly].sort((a, b) => {
+  // All published trips
+  const publishedTrips = initialTrips.filter((t) => !t.status || t.status === "published");
+
+  // 1. Upcoming trips (open for booking), sorted soonest first
+  const sortedTrips = [...publishedTrips.filter((t) => isUpcomingTrip(t))].sort((a, b) => {
     const aDate = a.startDate || a.date;
     const bDate = b.startDate || b.date;
     if (!aDate) return 1;
@@ -204,18 +204,52 @@ export default function TripsClient({ initialTrips = [], showAyyapaTours = true 
     return new Date(aDate).getTime() - new Date(bDate).getTime();
   });
 
-  const countTrips = (stateName: string) => {
+  // 2. Completed trips (past trips), sorted newest first
+  const completedTrips = [...publishedTrips.filter((t) => !isUpcomingTrip(t))].sort((a, b) => {
+    const aDate = a.endDate || a.startDate || a.date;
+    const bDate = b.endDate || b.startDate || b.date;
+    if (!aDate) return 1;
+    if (!bDate) return -1;
+    return new Date(bDate).getTime() - new Date(aDate).getTime();
+  });
+
+  const filterList = (list: any[]) =>
+    list.filter((t) => {
+      const searchStr = `${t.destination || ""} ${t.title || ""} ${t.state || ""} ${t.category || ""}`.toLowerCase();
+      const matchesQuery = searchStr.includes(q.toLowerCase());
+      const matchesCategory = checkMatchesCategory(t, selectedCategory);
+
+      if (regionType === "domestic") {
+        const isDomestic = !isInternationalTrip(t.state);
+        if (!isDomestic) return false;
+        const matchesState = selectedState === "All" || (t.state || "").toLowerCase() === selectedState.toLowerCase();
+        return matchesQuery && matchesState && matchesCategory;
+      } else {
+        const isInternational = isInternationalTrip(t.state);
+        if (!isInternational) return false;
+        const matchesState = selectedState === "All International" || (t.state || "").toLowerCase() === selectedState.toLowerCase();
+        return matchesQuery && matchesState && matchesCategory;
+      }
+    });
+
+  const filteredUpcoming = filterList(sortedTrips);
+  const filteredCompleted = filterList(completedTrips);
+
+  // Active pool for counts (on Upcoming tab we count upcoming + completed so states show real track record)
+  const countTripsInList = (list: any[], stateName: string) => {
     if (stateName === "All") {
-      return sortedTrips.filter(t => !isInternationalTrip(t.state)).length;
+      return list.filter(t => !isInternationalTrip(t.state)).length;
     }
     if (stateName === "All International") {
-      return sortedTrips.filter(t => isInternationalTrip(t.state)).length;
+      return list.filter(t => isInternationalTrip(t.state)).length;
     }
-    return sortedTrips.filter(t => (t.state || "").toLowerCase() === stateName.toLowerCase()).length;
+    return list.filter(t => (t.state || "").toLowerCase() === stateName.toLowerCase()).length;
   };
 
+  const activeCategoryPool = subView === "completed" ? completedTrips : [...sortedTrips, ...completedTrips];
+
   const countCategoryTrips = (categoryName: string) => {
-    return sortedTrips.filter(t => {
+    return activeCategoryPool.filter(t => {
       const isDomestic = !isInternationalTrip(t.state);
       if (regionType === "domestic" && !isDomestic) return false;
       if (regionType === "international" && isDomestic) return false;
@@ -229,68 +263,82 @@ export default function TripsClient({ initialTrips = [], showAyyapaTours = true 
     }).length;
   };
 
-  const filteredTrips = sortedTrips.filter((t) => {
-    const searchStr = `${t.destination || ""} ${t.title || ""} ${t.state || ""} ${t.category || ""}`.toLowerCase();
-    const matchesQuery = searchStr.includes(q.toLowerCase());
-    
-    const matchesCategory = checkMatchesCategory(t, selectedCategory);
-    
-    if (regionType === "domestic") {
-      const isDomestic = !isInternationalTrip(t.state);
-      if (!isDomestic) return false;
-      const matchesState = selectedState === "All" || (t.state || "").toLowerCase() === selectedState.toLowerCase();
-      return matchesQuery && matchesState && matchesCategory;
-    } else {
-      const isInternational = isInternationalTrip(t.state);
-      if (!isInternational) return false;
-      const matchesState = selectedState === "All International" || (t.state || "").toLowerCase() === selectedState.toLowerCase();
-      return matchesQuery && matchesState && matchesCategory;
-    }
-  });
+  const heroTrips = sortedTrips.length > 0 ? sortedTrips : completedTrips;
 
   return (
     <div data-testid="trips-page" className="bg-white min-h-screen text-[#1c1917]">
-      {/* 🏠 Animated Hero Slider - Timed Cards Opening */}
-      <TripsHeroSlider trips={sortedTrips.filter(t => t.status === "published").length > 0 ? sortedTrips.filter(t => t.status === "published") : sortedTrips} />
+      {/* Animated Hero Slider */}
+      <TripsHeroSlider trips={heroTrips} />
 
-      {/* View Toggle (All Packages vs Month-wise Schedule) */}
-      <section className="pt-12 px-6 md:px-10 bg-stone-50">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-stone-200/65 pb-6">
+      {/* View Toggle (Upcoming | Completed | Month-wise Schedule) */}
+      <section className="pt-10 sm:pt-12 px-4 sm:px-6 md:px-10 bg-stone-50">
+        <div className="max-w-7xl mx-auto flex flex-col lg:flex-row lg:items-center justify-between gap-4 border-b border-stone-200/65 pb-6">
           <div>
-            <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#ea580c] block">{locale === "te" ? "ట్రిప్స్ జాబితా" : locale === "hi" ? "यात्रा निर्देशिका" : "Expedition Directory"}</span>
+            <span className="text-[10px] uppercase font-bold tracking-[0.2em] text-[#ea580c] block">
+              {locale === "te" ? "ట్రిప్స్ జాబితా" : locale === "hi" ? "यात्रा निर्देशिका" : "Expedition Directory"}
+            </span>
             <h2 className="font-display text-2xl sm:text-3xl font-light text-stone-900 mt-1">
-              {locale === "te" ? <>మా ప్రయాణాలను <span className="gradient-text font-medium">అన్వేషించండి</span></> : locale === "hi" ? <>हमारी यात्राओं को <span className="gradient-text font-medium">ब्राउज़ करें</span></> : <>Browse our <span className="gradient-text font-medium">journeys</span></>}
+              {locale === "te" ? (
+                <>మా ప్రయాణాలను <span className="gradient-text font-medium">అన్వేషించండి</span></>
+              ) : locale === "hi" ? (
+                <>हमारी यात्राओं को <span className="gradient-text font-medium">ब्राउज़ करें</span></>
+              ) : (
+                <>Browse our <span className="gradient-text font-medium">journeys</span></>
+              )}
             </h2>
           </div>
-          <div className="flex bg-stone-200/60 p-1 rounded-full self-start sm:self-center border border-stone-300/30">
+
+          <div className="flex flex-wrap bg-stone-200/60 p-1 rounded-full self-start lg:self-center border border-stone-300/30 gap-0.5">
             <button
-              onClick={() => setSubView("all")}
-              className={`px-5 py-2 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 ${
-                subView === "all"
+              onClick={() => setSubView("upcoming")}
+              className={`px-4 sm:px-5 py-2 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 flex items-center gap-1.5 ${
+                subView === "upcoming"
                   ? "bg-stone-950 text-white shadow-md"
                   : "text-stone-600 hover:text-stone-950"
               }`}
             >
-              {locale === "te" ? "అన్ని ప్యాకేజీలు" : locale === "hi" ? "सभी पैकेज" : "All Packages"}
+              <span>{locale === "te" ? "రాబోయేవి" : locale === "hi" ? "आगामी" : "Upcoming"}</span>
+              <span className={`text-[9px] px-1.5 py-0.5 rounded-full ${
+                subView === "upcoming" ? "bg-[#ea580c] text-white" : "bg-stone-300/70 text-stone-700"
+              }`}>
+                {sortedTrips.length}
+              </span>
             </button>
+
+            <button
+              onClick={() => setSubView("completed")}
+              className={`px-4 sm:px-5 py-2 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 flex items-center gap-1.5 ${
+                subView === "completed"
+                  ? "bg-stone-950 text-white shadow-md"
+                  : "text-stone-600 hover:text-stone-950"
+              }`}
+            >
+              <span>{locale === "te" ? "పూర్తయినవి" : locale === "hi" ? "पूर्ण यात्राएं" : "Completed"}</span>
+              <span className={`text-[9px] px-1.5 py-0.5 rounded-full ${
+                subView === "completed" ? "bg-emerald-500 text-white" : "bg-stone-300/70 text-stone-700"
+              }`}>
+                {completedTrips.length}
+              </span>
+            </button>
+
             <button
               onClick={() => setSubView("months")}
-              className={`px-5 py-2 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 ${
+              className={`px-4 sm:px-5 py-2 rounded-full text-[10px] sm:text-xs font-bold uppercase tracking-wider transition-all duration-300 ${
                 subView === "months"
                   ? "bg-stone-950 text-white shadow-md"
                   : "text-stone-600 hover:text-stone-950"
               }`}
             >
-              {locale === "te" ? "నెలవారీ షెడ్యూల్" : locale === "hi" ? "मासिक समय-सारणी" : "Month-wise Schedule"}
+              {locale === "te" ? "నెలవారీ షెడ్యూల్" : locale === "hi" ? "मासिक समय-सारणी" : "Month-wise"}
             </button>
           </div>
         </div>
       </section>
 
-      {subView === "all" ? (
+      {subView !== "months" ? (
         <>
           {/* State/Region Selector Categories */}
-          <section className="py-12 px-6 md:px-10 bg-stone-50 border-b border-stone-100">
+          <section className="py-10 sm:py-12 px-4 sm:px-6 md:px-10 bg-stone-50 border-b border-stone-100">
             <div className="max-w-7xl mx-auto">
               {/* Region Type Switcher */}
               <Reveal>
@@ -366,10 +414,21 @@ export default function TripsClient({ initialTrips = [], showAyyapaTours = true 
               </Reveal>
 
               {/* Grid of state cards */}
-              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-7 gap-4">
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3 sm:gap-4">
                 {(regionType === "domestic" ? domesticStates : internationalDestinations).map((state) => {
-                  const count = countTrips(state.name);
+                  const upcomingCnt = countTripsInList(sortedTrips, state.name);
+                  const completedCnt = countTripsInList(completedTrips, state.name);
                   const isActive = selectedState.toLowerCase() === state.name.toLowerCase();
+
+                  const badgeText =
+                    subView === "completed"
+                      ? `${completedCnt} ${completedCnt === 1 ? "completed" : "completed"}`
+                      : upcomingCnt > 0
+                        ? `${upcomingCnt} ${upcomingCnt === 1 ? "upcoming" : "upcoming"}`
+                        : completedCnt > 0
+                          ? `${completedCnt} completed`
+                          : "0 trips";
+
                   return (
                     <Reveal key={state.name}>
                       <button
@@ -383,21 +442,20 @@ export default function TripsClient({ initialTrips = [], showAyyapaTours = true 
                             : "border-stone-100 hover:border-orange-200 hover:scale-[1.01]"
                         }`}
                       >
-                        {/* Background Image */}
                         <img
                           src={state.image}
                           alt={state.name}
                           className="absolute inset-0 w-full h-full object-cover transition-transform duration-500 group-hover:scale-110"
                         />
-                        {/* Overlay */}
                         <div className={`absolute inset-0 bg-gradient-to-t transition-opacity duration-300 ${
                           isActive ? "from-orange-950/90 via-black/40 to-transparent" : "from-black/85 via-black/35 to-transparent group-hover:via-black/25"
                         }`} />
-                        
-                        {/* Content */}
-                        <div className="absolute inset-0 p-4 flex flex-col justify-end items-start text-left">
-                          <span className="text-[10px] uppercase font-bold tracking-widest text-orange-200/90 mb-0.5">
-                            {count} {locale === "te" ? "ట్రిప్స్" : locale === "hi" ? "यात्राएं" : (count === 1 ? "trip" : "trips")}
+
+                        <div className="absolute inset-0 p-3.5 sm:p-4 flex flex-col justify-end items-start text-left">
+                          <span className={`text-[10px] uppercase font-bold tracking-widest mb-0.5 ${
+                            upcomingCnt > 0 && subView !== "completed" ? "text-orange-200" : "text-emerald-200/90"
+                          }`}>
+                            {badgeText}
                           </span>
                           <h3 className="font-display text-sm md:text-base font-semibold text-white leading-tight">
                             {state.name === "All" ? (locale === "te" ? "అన్ని ప్రాంతాలు" : locale === "hi" ? "सभी क्षेत्र" : "All Regions") : state.name === "All International" ? (locale === "te" ? "అన్ని అంతర్జాతీయ" : locale === "hi" ? "सभी अंतर्राष्ट्रीय" : "All International") : state.name}
@@ -411,8 +469,8 @@ export default function TripsClient({ initialTrips = [], showAyyapaTours = true 
             </div>
           </section>
 
-          {/* Trips Grid */}
-          <section className="py-20 px-6 md:px-10">
+          {/* Trips Content Area */}
+          <section className="py-14 sm:py-20 px-4 sm:px-6 md:px-10">
             <div className="max-w-7xl mx-auto">
               {/* Category Tabs */}
               <div className="flex flex-wrap items-center justify-between border-b border-stone-100 pb-8 mb-12 gap-4">
@@ -420,22 +478,23 @@ export default function TripsClient({ initialTrips = [], showAyyapaTours = true 
                   <h3 className="font-display text-xl md:text-2xl font-light text-stone-900">
                     {locale === "te" ? <>అనుభవం ద్వారా <span className="gradient-text font-medium">ఫిల్టర్ చేయండి</span></> : locale === "hi" ? <>अनुभव द्वारा <span className="gradient-text font-medium">फ़िल्टर करें</span></> : <>Filter by <span className="gradient-text font-medium">Experience</span></>}
                   </h3>
-                  <p className="text-xs text-stone-400 mt-1">
-                    {locale === "te" ? (
-                      <>మొత్తం {filteredTrips.length} ట్రిప్స్ ఉన్నాయి - {selectedState === "All" ? "అన్ని ప్రాంతాలు" : selectedState === "All International" ? "అన్ని అంతర్జాతీయ ప్రాంతాలు" : selectedState}</>
-                    ) : locale === "hi" ? (
-                      <>कुल {filteredTrips.length} यात्राएं दिखा रहा है - {selectedState === "All" ? "सभी क्षेत्र" : selectedState === "All International" ? "सभी अंतर्राष्ट्रीय क्षेत्र" : selectedState}</>
+                  <p className="text-xs text-stone-500 mt-1">
+                    {subView === "completed" ? (
+                      <>Showing {filteredCompleted.length} completed {filteredCompleted.length === 1 ? "journey" : "journeys"} for {selectedState === "All" ? "all regions" : selectedState}</>
                     ) : (
-                      <>Showing {filteredTrips.length} {filteredTrips.length === 1 ? "trip" : "trips"} for {selectedState === "All" ? "all regions" : selectedState === "All International" ? "all international" : selectedState}</>
+                      <>
+                        {filteredUpcoming.length} upcoming {filteredUpcoming.length === 1 ? "trip" : "trips"} open for booking
+                        {filteredCompleted.length > 0 ? ` · ${filteredCompleted.length} completed` : ""}
+                      </>
                     )}
                   </p>
                 </div>
-                
+
                 <div className="flex flex-wrap gap-2">
                   {categoriesList.map((cat) => {
                     const isActive = selectedCategory.toLowerCase() === cat.toLowerCase();
                     const count = countCategoryTrips(cat);
-                    const label = cat === "All" ? (locale === "te" ? "అన్నీ" : locale === "hi" ? "सभी" : "All") : 
+                    const label = cat === "All" ? (locale === "te" ? "అన్నీ" : locale === "hi" ? "सभी" : "All") :
                                   cat === "Temples" ? (locale === "te" ? "ఆధ్యాత్మికం" : locale === "hi" ? "मंदिर" : "Temples") :
                                   cat === "Treks" ? (locale === "te" ? "ట్రెక్స్" : locale === "hi" ? "ट्रेक" : "Treks") :
                                   cat === "Adventure" ? (locale === "te" ? "సాహసం" : locale === "hi" ? "रोमांच" : "Adventure") : cat;
@@ -443,9 +502,9 @@ export default function TripsClient({ initialTrips = [], showAyyapaTours = true 
                       <button
                         key={cat}
                         onClick={() => setSelectedCategory(cat)}
-                        className={`px-5 py-2.5 rounded-full text-xs font-semibold tracking-wide border transition-all duration-300 flex items-center gap-2 ${
+                        className={`px-4 sm:px-5 py-2 sm:py-2.5 rounded-full text-xs font-semibold tracking-wide border transition-all duration-300 flex items-center gap-2 ${
                           isActive
-                            ? "bg-stone-900 text-white border-stone-900 shadow-md shadow-stone-900/10 scale-105"
+                            ? "bg-stone-900 text-white border-stone-900 shadow-md shadow-stone-900/10"
                             : "bg-white text-stone-600 border-stone-200 hover:border-stone-400 hover:text-stone-900"
                         }`}
                       >
@@ -461,52 +520,96 @@ export default function TripsClient({ initialTrips = [], showAyyapaTours = true 
                 </div>
               </div>
 
-              {filteredTrips.length === 0 ? (
-                <div className="text-center glass rounded-3xl py-20 text-stone-500 border border-stone-200">
-                  {locale === "te" ? "ఈ ఎంపికకు ఇంకా ఎలాంటి ట్రిప్స్ ప్రచురించబడలేదు. మొదటగా నోటిఫికేషన్ పొందడానికి కమ్యూనిటీని సందర్శించండి." : locale === "hi" ? "इस चयन के लिए अभी तक कोई यात्रा प्रकाशित नहीं हुई है। सबसे पहले सूचित होने के लिए कम्युनिटी पर जाएं।" : "No trips published yet for this selection. Visit the community to be notified first."}
-                </div>
-              ) : selectedState !== "All" && selectedCategory === "All" ? (
-                /* ── Grouped by Category within a State ── */
+              {subView === "upcoming" ? (
                 <div className="space-y-16">
-                  {(["Temples", "Treks", "Adventure"] as const).map((cat) => {
-                    const catIcon = cat === "Temples" ? "🛕" : cat === "Treks" ? "🏔️" : "🌊";
-                    const catTrips = filteredTrips.filter(
-                      (t) => (t.category || "Adventure").toLowerCase() === cat.toLowerCase()
-                    );
-                    if (catTrips.length === 0) return null;
-                    return (
-                      <div key={cat}>
-                        {/* Category Section Header */}
-                        <div className="flex items-center gap-3 mb-6">
-                          <span className="text-2xl">{catIcon}</span>
-                          <div>
-                            <h3 className="font-display text-xl md:text-2xl font-semibold text-stone-900">
-                              {cat === "Temples" ? (locale === "te" ? "దేవాలయాలు / ఆధ్యాత్మికం" : locale === "hi" ? "मंदिर" : "Temples") :
-                               cat === "Treks" ? (locale === "te" ? "పర్వతారోహణ / ట్రెక్స్" : locale === "hi" ? "ट्रेक" : "Treks") :
-                               (locale === "te" ? "సాహసాలు" : locale === "hi" ? "रोमांच" : "Adventure")
-                              }
-                            </h3>
-                            <p className="text-xs text-stone-400 mt-0.5">
-                              {catTrips.length} {locale === "te" ? "ట్రిప్స్" : locale === "hi" ? "यात्राएं" : (catTrips.length === 1 ? "trip" : "trips")} in {selectedState}
-                            </p>
-                          </div>
-                          <div className="flex-1 h-px bg-gradient-to-r from-stone-200 to-transparent ml-4" />
-                        </div>
-                        {/* Category Trip Cards */}
-                        <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6 md:gap-8">
-                          {catTrips.map((t) => (
-                            <TripCard key={t.id || t._id} trip={t} />
-                          ))}
-                        </div>
+                  {/* ── SECTION 1: UPCOMING TRIPS (BOOKINGS OPEN) ── */}
+                  <div>
+                    <div className="flex items-center gap-3 mb-6">
+                      <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-orange-50 border border-orange-200/80 text-[#ea580c] text-[10px] font-bold uppercase tracking-widest">
+                        <span className="w-1.5 h-1.5 rounded-full bg-[#ea580c]" />
+                        Bookings Open
+                      </span>
+                      <h3 className="font-display text-xl sm:text-2xl font-semibold text-stone-900">
+                        Upcoming Trips
+                      </h3>
+                      <div className="flex-1 h-px bg-gradient-to-r from-stone-200 to-transparent ml-2" />
+                    </div>
+
+                    {filteredUpcoming.length === 0 ? (
+                      <div className="text-center rounded-3xl py-12 px-6 text-stone-600 bg-stone-50 border border-stone-200/80">
+                        <p className="font-display text-lg font-medium text-stone-800">
+                          No open batches scheduled for {selectedState === "All" ? "this filter" : selectedState} right now.
+                        </p>
+                        <p className="text-xs text-stone-500 mt-1.5">
+                          Explore our completed journeys below and click <strong>Request Next</strong> on any trip to get notified for the next batch!
+                        </p>
                       </div>
-                    );
-                  })}
+                    ) : (
+                      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6 md:gap-8">
+                        {filteredUpcoming.map((t) => (
+                          <TripCard key={t.id || t._id} trip={t} />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ── SECTION 2: COMPLETED JOURNEYS (TRACK RECORD + REQUEST NEXT) ── */}
+                  {filteredCompleted.length > 0 && (
+                    <div className="pt-8 border-t border-stone-200/70">
+                      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-7">
+                        <div>
+                          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[10px] font-bold uppercase tracking-widest mb-2">
+                            <CheckCircle2 className="w-3 h-3" />
+                            Successfully Completed
+                          </div>
+                          <h3 className="font-display text-xl sm:text-2xl font-semibold text-stone-900">
+                            Past Journeys by WeAreSoloZ
+                          </h3>
+                          <p className="text-xs text-stone-500 mt-1">
+                            Completed trips across {selectedState === "All" ? "India & beyond" : selectedState}. Open any trip to view the itinerary or request the next batch.
+                          </p>
+                        </div>
+                        <button
+                          onClick={() => setSubView("completed")}
+                          className="self-start sm:self-center text-xs font-bold text-[#ea580c] hover:underline whitespace-nowrap"
+                        >
+                          View all {completedTrips.length} completed →
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6 md:gap-8">
+                        {filteredCompleted.map((t) => (
+                          <TripCard key={t.id || t._id} trip={t} />
+                        ))}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
-                <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6 md:gap-8">
-                  {filteredTrips.map((t) => (
-                    <TripCard key={t.id || t._id} trip={t} />
-                  ))}
+                /* ── DEDICATED COMPLETED TRIPS TAB ── */
+                <div>
+                  <div className="flex items-center gap-3 mb-7">
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[10px] font-bold uppercase tracking-widest">
+                      <CheckCircle2 className="w-3 h-3" />
+                      Track Record
+                    </span>
+                    <h3 className="font-display text-xl sm:text-2xl font-semibold text-stone-900">
+                      Successfully Completed Expeditions
+                    </h3>
+                    <div className="flex-1 h-px bg-gradient-to-r from-stone-200 to-transparent ml-2" />
+                  </div>
+
+                  {filteredCompleted.length === 0 ? (
+                    <div className="text-center rounded-3xl py-16 px-6 text-stone-500 bg-stone-50 border border-stone-200/80">
+                      No completed trips found for this filter yet.
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6 md:gap-8">
+                      {filteredCompleted.map((t) => (
+                        <TripCard key={t.id || t._id} trip={t} />
+                      ))}
+                    </div>
+                  )}
                 </div>
               )}
             </div>
@@ -514,12 +617,11 @@ export default function TripsClient({ initialTrips = [], showAyyapaTours = true 
         </>
       ) : (
         /* Month-wise Schedule */
-        <section className="py-16 px-6 md:px-10">
+        <section className="py-16 px-4 sm:px-6 md:px-10">
           <div className="max-w-7xl mx-auto space-y-16">
             {Object.entries(partitionTripsByMonth(sortedTrips)).map(([month, monthTrips]) => (
               <Reveal key={month}>
                 <div className="space-y-6">
-                  {/* Month header */}
                   <div className="flex items-center gap-4">
                     <h3 className="font-display text-xl sm:text-2xl font-bold text-stone-900 tracking-tight">
                       {locale === "te" ? translateMonthToTelugu(month) : locale === "hi" ? translateMonthToHindi(month) : month}
@@ -530,7 +632,6 @@ export default function TripsClient({ initialTrips = [], showAyyapaTours = true 
                     <div className="flex-1 h-px bg-gradient-to-r from-stone-200 to-transparent" />
                   </div>
 
-                  {/* Grid of trips for this month */}
                   {monthTrips.length > 0 ? (
                     <div className="grid grid-cols-2 lg:grid-cols-3 gap-2.5 sm:gap-6 md:gap-8">
                       {monthTrips.map((t) => (
