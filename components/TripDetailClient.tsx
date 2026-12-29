@@ -367,6 +367,29 @@ export default function TripDetailClient({ trip }: TripDetailClientProps) {
   const [waUrl, setWaUrl] = useState("");
   const isCompletedTrip = Boolean(trip.isCompleted) || !isUpcomingTrip(trip);
   const [bookingAction, setBookingAction] = useState<"payu" | "whatsapp">("payu");
+  const [completedShowcase, setCompletedShowcase] = useState<{
+    recap: string;
+    completedPhotos: { url: string; caption?: string; author?: string }[];
+    reviews: any[];
+    isCommunityFallback: boolean;
+    averageRating: number;
+    totalReviews: number;
+  } | null>(null);
+
+  useEffect(() => {
+    if (!isCompletedTrip || !trip._id) return;
+    let active = true;
+    const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+    fetch(`${API_URL}/trips/${trip._id}/completed-showcase`)
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (active && data) setCompletedShowcase(data);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [isCompletedTrip, trip._id]);
 
   const batches = (trip.batches || []).filter((b: any) => b && (b.startDate || b.endDate));
   const [selectedBatch, setSelectedBatch] = useState<any>(() => (batches.length > 0 ? batches[0] : null));
@@ -379,7 +402,8 @@ export default function TripDetailClient({ trip }: TripDetailClientProps) {
   const [lightboxIndex, setLightboxIndex] = useState(0);
   const [copied, setCopied] = useState(false);
 
-  const gallery = [trip.image, ...(trip.images || [])].filter(Boolean);
+  const extraCompletedUrls = (completedShowcase?.completedPhotos || []).map((p) => p.url);
+  const gallery = Array.from(new Set([trip.image, ...(trip.images || []), ...extraCompletedUrls].filter(Boolean)));
 
   const openLightbox = (index: number) => {
     setLightboxIndex(index);
@@ -1050,6 +1074,169 @@ export default function TripDetailClient({ trip }: TripDetailClientProps) {
                     </li>
                   ))}
                 </ul>
+              </div>
+            )}
+
+            {/* Completed Trip Photos & Verified Reviews Showcase */}
+            {isCompletedTrip && completedShowcase && (
+              <div className="mt-14 space-y-12">
+                {/* 1. Completed Trip Photos & Memories */}
+                {(completedShowcase.completedPhotos.length > 0 || completedShowcase.recap) && (
+                  <div className="rounded-3xl bg-stone-50/80 border border-stone-200/90 p-6 sm:p-8 space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-50 border border-emerald-200/80 text-emerald-700 text-[10px] font-bold uppercase tracking-widest mb-2">
+                          <Images className="w-3 h-3" />
+                          Completed Batch Moments
+                        </span>
+                        <h3 className="font-sans text-2xl sm:text-3xl font-black tracking-tight text-stone-900">
+                          Trip Photos &amp; Memories
+                        </h3>
+                      </div>
+                      {trip.slug && (
+                        <Link
+                          href={`/trip-memories/${trip.slug}`}
+                          className="inline-flex items-center gap-1.5 text-xs font-bold text-[#ea580c] hover:underline self-start sm:self-center"
+                        >
+                          <span>Open Full Scrapbook</span>
+                          <ArrowRight className="w-3.5 h-3.5" />
+                        </Link>
+                      )}
+                    </div>
+
+                    {completedShowcase.recap && (
+                      <p className="text-sm text-stone-700 leading-relaxed bg-white rounded-2xl p-4 sm:p-5 border border-stone-200/70 italic">
+                        &ldquo;{completedShowcase.recap}&rdquo;
+                      </p>
+                    )}
+
+                    {completedShowcase.completedPhotos.length > 0 && (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 sm:gap-4">
+                        {completedShowcase.completedPhotos.slice(0, 9).map((photo, idx) => {
+                          const galleryIdx = gallery.indexOf(photo.url);
+                          return (
+                            <button
+                              key={photo.url + idx}
+                              type="button"
+                              onClick={() => openLightbox(galleryIdx >= 0 ? galleryIdx : 0)}
+                              className="group relative aspect-[4/3] rounded-2xl overflow-hidden bg-stone-200 border border-stone-200/80 shadow-xs text-left"
+                            >
+                              <img
+                                src={getOptimizedImageUrl(photo.url, 600)}
+                                alt={photo.caption || `${trip.destination} photo ${idx + 1}`}
+                                loading="lazy"
+                                className="w-full h-full object-cover transition-transform duration-500 group-hover:scale-105"
+                              />
+                              <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-transparent to-transparent opacity-0 group-hover:opacity-100 transition-opacity duration-300 flex items-end p-3">
+                                <span className="text-[11px] font-semibold text-white truncate">
+                                  {photo.author ? `By ${photo.author}` : "View Full Photo"}
+                                </span>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* 2. Verified Traveler Reviews */}
+                {completedShowcase.reviews.length > 0 && (
+                  <div className="space-y-6">
+                    <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-3">
+                      <div>
+                        <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-50 border border-amber-200/80 text-amber-800 text-[10px] font-bold uppercase tracking-widest mb-2">
+                          <Star className="w-3 h-3 fill-amber-500 text-amber-500" />
+                          {completedShowcase.isCommunityFallback ? "Community Reviews" : "Verified Trip Reviews"}
+                        </span>
+                        <h3 className="font-sans text-2xl sm:text-3xl font-black tracking-tight text-stone-900">
+                          What Travelers Said
+                        </h3>
+                      </div>
+
+                      <div className="flex items-center gap-2 bg-stone-50 border border-stone-200/90 rounded-full px-4 py-2 self-start sm:self-end">
+                        <Star className="w-4 h-4 fill-amber-400 text-amber-400" />
+                        <span className="font-bold text-sm text-stone-900">{completedShowcase.averageRating}</span>
+                        <span className="text-xs text-stone-500">
+                          ({completedShowcase.totalReviews} {completedShowcase.totalReviews === 1 ? "review" : "reviews"})
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="grid sm:grid-cols-2 gap-4">
+                      {completedShowcase.reviews.slice(0, 6).map((rev: any, idx: number) => (
+                        <div
+                          key={rev._id || idx}
+                          className="bg-white rounded-2xl p-5 border border-stone-200/90 shadow-2xs flex flex-col justify-between gap-4"
+                        >
+                          <div className="space-y-3">
+                            <div className="flex items-center justify-between gap-2">
+                              <div className="flex items-center gap-0.5">
+                                {Array.from({ length: 5 }).map((_, sIdx) => (
+                                  <Star
+                                    key={sIdx}
+                                    className={`w-3.5 h-3.5 ${
+                                      sIdx < (rev.rating || 5)
+                                        ? "fill-amber-400 text-amber-400"
+                                        : "text-stone-200"
+                                    }`}
+                                  />
+                                ))}
+                              </div>
+                              {rev.verified && (
+                                <span className="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
+                                  <CheckCircle2 className="w-2.5 h-2.5" />
+                                  Verified
+                                </span>
+                              )}
+                            </div>
+
+                            <p className="text-sm text-stone-700 leading-relaxed">
+                              &ldquo;{rev.quote}&rdquo;
+                            </p>
+
+                            {rev.photos && rev.photos.length > 0 && (
+                              <div className="flex gap-2 pt-1">
+                                {rev.photos.slice(0, 3).map((pUrl: string, pIdx: number) => {
+                                  const gIdx = gallery.indexOf(pUrl);
+                                  return (
+                                    <button
+                                      key={pUrl + pIdx}
+                                      type="button"
+                                      onClick={() => openLightbox(gIdx >= 0 ? gIdx : 0)}
+                                      className="w-14 h-14 rounded-xl overflow-hidden border border-stone-200 shrink-0"
+                                    >
+                                      <img
+                                        src={getOptimizedImageUrl(pUrl, 200)}
+                                        alt="Traveler review photo"
+                                        className="w-full h-full object-cover"
+                                      />
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="flex items-center justify-between pt-3 border-t border-stone-100 text-xs">
+                            <span className="font-bold text-stone-900">{rev.name}</span>
+                            {rev.location && <span className="text-stone-400">{rev.location}</span>}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    <div className="text-right">
+                      <Link
+                        href="/reviews"
+                        className="inline-flex items-center gap-1.5 text-xs font-bold text-[#ea580c] hover:underline"
+                      >
+                        <span>Read all traveler reviews</span>
+                        <ArrowRight className="w-3.5 h-3.5" />
+                      </Link>
+                    </div>
+                  </div>
+                )}
               </div>
             )}
 

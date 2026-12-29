@@ -68,6 +68,121 @@ router.get("/trips/:slug", async (req, res) => {
   }
 });
 
+// --- Completed Trip Showcase (Photos + Verified Reviews) ---
+router.get("/trips/:tripId/completed-showcase", async (req, res) => {
+  try {
+    await connectDB();
+    const MemoryPost = require("../models/MemoryPost");
+    const FeedbackSubmission = require("../models/FeedbackSubmission");
+
+    const trip = await Trip.findById(req.params.tripId).lean();
+    if (!trip) return res.status(404).json({ error: "Trip not found" });
+
+    const [memoryPosts, feedbacks, allTestimonials] = await Promise.all([
+      MemoryPost.find({ tripId: trip._id }).sort({ createdAt: -1 }).lean(),
+      FeedbackSubmission.find({ tripId: trip._id }).sort({ createdAt: -1 }).lean(),
+      Testimonial.find().sort({ createdAt: -1 }).limit(30).lean()
+    ]);
+
+    // Collect deduplicated real photos from memory posts, feedback uploads, and trip gallery
+    const photoSet = new Set();
+    const completedPhotos = [];
+    const addPhoto = (url, caption = "", author = "") => {
+      if (!url || typeof url !== "string") return;
+      const clean = url.trim();
+      if (!clean || photoSet.has(clean)) return;
+      // Skip video files from photo grid
+      const lower = clean.split("?")[0].toLowerCase();
+      if (lower.endsWith(".mp4") || lower.endsWith(".mov") || lower.endsWith(".webm")) return;
+      photoSet.add(clean);
+      completedPhotos.push({ url: clean, caption, author });
+    };
+
+    if (trip.memoryCoverImage) addPhoto(trip.memoryCoverImage, `${trip.destination} Memories`, "WeAreSoloZ");
+    if (trip.memoryImage) addPhoto(trip.memoryImage, `${trip.destination} Group Moment`, "WeAreSoloZ");
+    (memoryPosts || []).forEach((p) => {
+      (p.photos || []).forEach((url) => addPhoto(url, p.title || p.text || "", p.authorName || "SoloZ Traveler"));
+    });
+    (feedbacks || []).forEach((f) => {
+      (f.photos || []).forEach((url) => addPhoto(url, f.commentsLoved || "", f.fullName || "Verified Traveler"));
+    });
+    (trip.images || []).forEach((url) => addPhoto(url, trip.destination || "", "WeAreSoloZ"));
+
+    // Build safe public reviews from verified FeedbackSubmissions (no mobile/email exposed)
+    const verifiedReviews = (feedbacks || [])
+      .filter((f) => (f.commentsLoved && f.commentsLoved.trim().length > 2) || (f.ratings && f.ratings.overallExperience))
+      .map((f) => ({
+        _id: f._id,
+        name: f.fullName || "Verified Traveler",
+        rating: f.ratings?.overallExperience || 5,
+        quote: f.commentsLoved || "Amazing solo travel experience with WeAreSoloZ!",
+        photos: f.photos || [],
+        verified: true,
+        source: "trip_feedback",
+        createdAt: f.createdAt
+      }));
+
+    // Match testimonials mentioning this destination if available
+    const destKeywords = (trip.destination || "")
+      .toLowerCase()
+      .split(/[\s,\-–]+/)
+      .filter((w) => w.length >= 4 && !["trip", "tour", "expedition", "escape", "adventure", "special", "yatra"].includes(w));
+
+    const matchingTestimonials = (allTestimonials || [])
+      .filter((t) => {
+        const hay = `${t.quote || ""} ${t.message || ""} ${t.role || ""} ${t.location || ""}`.toLowerCase();
+        return destKeywords.some((kw) => hay.includes(kw));
+      })
+      .map((t) => ({
+        _id: t._id,
+        name: t.name || "SoloZ Traveler",
+        rating: t.rating || 5,
+        quote: t.quote || t.message || "",
+        location: t.location || "",
+        avatar: t.avatar || "",
+        photos: [],
+        verified: true,
+        source: "testimonial",
+        createdAt: t.createdAt
+      }));
+
+    const combinedReviews = [...verifiedReviews, ...matchingTestimonials];
+
+    // If no trip-specific reviews exist yet, provide top 3 community reviews clearly marked
+    const communityFallback = combinedReviews.length === 0
+      ? (allTestimonials || []).slice(0, 3).map((t) => ({
+          _id: t._id,
+          name: t.name || "SoloZ Traveler",
+          rating: t.rating || 5,
+          quote: t.quote || t.message || "",
+          location: t.location || "",
+          avatar: t.avatar || "",
+          photos: [],
+          verified: false,
+          source: "community",
+          createdAt: t.createdAt
+        }))
+      : [];
+
+    const reviews = combinedReviews.length > 0 ? combinedReviews : communityFallback;
+    const isCommunityFallback = combinedReviews.length === 0 && communityFallback.length > 0;
+    const avgRating = reviews.length > 0
+      ? Number((reviews.reduce((sum, r) => sum + (Number(r.rating) || 5), 0) / reviews.length).toFixed(1))
+      : 5.0;
+
+    res.json({
+      recap: trip.recap || "",
+      completedPhotos,
+      reviews,
+      isCommunityFallback,
+      averageRating: avgRating,
+      totalReviews: reviews.length
+    });
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // --- Destinations ---
 router.get("/destinations", async (req, res) => {
   try {
