@@ -550,6 +550,91 @@ router.post("/waivers/:submissionId/issue-certificate", async (req, res) => {
   }
 });
 
+// --- TOGGLE / UPDATE E-CERTIFICATE STATUS (PATCH) ---
+router.patch("/waivers/:submissionId/certificate", async (req, res) => {
+  try {
+    const WaiverSubmission = require("../models/WaiverSubmission");
+    const Trip = require("../models/Trip");
+    const { sendCertificateIssuedEmail } = require("../lib/mailer");
+
+    await connectDB();
+    const waiver = await WaiverSubmission.findById(req.params.submissionId);
+    if (!waiver) {
+      return res.status(404).json({ error: "Waiver submission not found" });
+    }
+
+    const shouldIssue = req.body && typeof req.body.isCertificateIssued === "boolean"
+      ? req.body.isCertificateIssued
+      : !waiver.isCertificateIssued;
+
+    if (shouldIssue) {
+      if (!waiver.certificateId) {
+        waiver.certificateId = `SLZ-CERT-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+      }
+      waiver.isCertificateIssued = true;
+      waiver.certificateIssuedAt = new Date();
+    } else {
+      waiver.isCertificateIssued = false;
+    }
+
+    await waiver.save();
+
+    if (shouldIssue && waiver.email) {
+      const trip = await Trip.findById(waiver.tripId).lean();
+      const origin = req.headers.origin || "https://wearesoloz.com";
+      const certUrl = `${origin}/certificate/${waiver.certificateId}`;
+      sendCertificateIssuedEmail(waiver, trip, certUrl).catch((err) => {
+        console.error("Failed to send certificate email on issue:", err);
+      });
+    }
+
+    res.json(waiver);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
+// --- SEND / RESEND E-CERTIFICATE EMAIL (POST) ---
+router.post("/waivers/:submissionId/send-certificate", async (req, res) => {
+  try {
+    const WaiverSubmission = require("../models/WaiverSubmission");
+    const Trip = require("../models/Trip");
+    const { sendCertificateIssuedEmail } = require("../lib/mailer");
+
+    await connectDB();
+    const waiver = await WaiverSubmission.findById(req.params.submissionId);
+    if (!waiver) {
+      return res.status(404).json({ error: "Waiver submission not found" });
+    }
+
+    if (!waiver.email) {
+      return res.status(400).json({ error: "Participant has no email address on file." });
+    }
+
+    if (!waiver.certificateId) {
+      waiver.certificateId = `SLZ-CERT-${Math.random().toString(36).substring(2, 7).toUpperCase()}`;
+    }
+    waiver.isCertificateIssued = true;
+    if (!waiver.certificateIssuedAt) {
+      waiver.certificateIssuedAt = new Date();
+    }
+    await waiver.save();
+
+    const trip = await Trip.findById(waiver.tripId).lean();
+    const origin = req.headers.origin || "https://wearesoloz.com";
+    const certUrl = `${origin}/certificate/${waiver.certificateId}`;
+
+    const sent = await sendCertificateIssuedEmail(waiver, trip, certUrl);
+    if (!sent) {
+      return res.status(502).json({ error: "Failed to send certificate email." });
+    }
+
+    res.json(waiver);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // --- ISSUE ALL E-CERTIFICATES FOR A TRIP ---
 router.post("/trips/:tripId/issue-all-certificates", async (req, res) => {
   try {
