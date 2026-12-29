@@ -138,11 +138,17 @@ export function Navbar() {
           data-testid="logo-link"
           className="flex items-center gap-3 group shrink-0"
         >
-          <div className="w-10 h-10 md:w-11 md:h-11 rounded-2xl bg-white border border-stone-200/90 shadow-sm flex items-center justify-center p-1.5 transition-transform duration-300 group-hover:scale-105 shrink-0">
+          <div
+            className={`w-12 h-12 md:w-14 md:h-14 rounded-full overflow-hidden bg-white transition-all duration-300 group-hover:scale-105 shrink-0 ${
+              showScrolled
+                ? "ring-2 ring-[#ea580c]/25 shadow-sm"
+                : "ring-2 ring-white/85 shadow-[0_4px_16px_rgba(0,0,0,0.45)]"
+            }`}
+          >
             <img
               src="/logo.png"
               alt="WeAreSoloZ"
-              className="w-full h-full object-contain rounded-xl"
+              className="w-full h-full object-cover scale-[1.04]"
             />
           </div>
           <div className="leading-tight flex flex-col justify-center">
@@ -340,8 +346,8 @@ export function Navbar() {
                   onClick={() => setOpen(false)}
                   className="flex items-center gap-2.5"
                 >
-                  <div className="w-10 h-10 rounded-2xl bg-white border border-stone-200/90 shadow-sm flex items-center justify-center p-1.5">
-                    <img src="/logo.png" alt="WeAreSoloZ" className="w-full h-full object-contain rounded-xl" />
+                  <div className="w-12 h-12 rounded-full overflow-hidden bg-white ring-2 ring-[#ea580c]/25 shadow-sm shrink-0">
+                    <img src="/logo.png" alt="WeAreSoloZ" className="w-full h-full object-cover scale-[1.04]" />
                   </div>
                   <div className="leading-tight">
                     <span className="font-sans font-bold text-lg text-stone-900 tracking-tight block">
