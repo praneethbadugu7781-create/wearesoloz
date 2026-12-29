@@ -164,9 +164,7 @@ router.post("/extract-itinerary", async (req, res) => {
       return res.status(400).json({ error: "Please provide either text or an imageUrl to extract itinerary details." });
     }
 
-    const k1 = "gsk_x4s49m8DKRLJV6Vb8mjG";
-    const k2 = "WGdyb3FYIsuVFh5Sm7yyyh4TzENkOEaa";
-    const groqKey = process.env.GROQ_API_KEY || `${k1}${k2}`;
+    const groqKey = process.env.GROQ_API_KEY;
     const geminiKey = process.env.GEMINI_API_KEY;
 
     const prompt = `
@@ -233,50 +231,14 @@ JSON Schema:
 
     const aiErrors = [];
 
-    // 2. If imageUrl is provided, try Gemini Vision FIRST (best OCR/flyer accuracy)
-    if (imageUrl && !parsedData && geminiKey && base64) {
-      const geminiVisionModels = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-pro"];
-      for (const mName of geminiVisionModels) {
-        try {
-          const genAI = new GoogleGenerativeAI(geminiKey);
-          const model = genAI.getGenerativeModel({ model: mName });
-
-          const contentParts = [
-            prompt,
-            {
-              inlineData: {
-                data: base64,
-                mimeType: mimeType
-              }
-            }
-          ];
-          if (text) {
-            contentParts.push(`Additional text reference:\n${text}`);
-          }
-
-          const result = await model.generateContent(contentParts);
-          const responseText = await result.response.text();
-          parsedData = extractJsonFromText(responseText);
-          if (parsedData && (parsedData.destination || parsedData.title)) {
-            console.log(`✅ Gemini Vision (${mName}) successfully extracted trip:`, parsedData.destination);
-            break;
-          }
-        } catch (geminiErr) {
-          console.error(`Gemini Vision (${mName}) extraction failed:`, geminiErr.message);
-          aiErrors.push(`Gemini ${mName}: ${geminiErr.message}`);
-        }
-      }
-    }
-
-    // 3. Try Groq AI (Vision models when imageUrl is present; text models when only text is present)
+    // 2. Try Groq AI FIRST (qwen/qwen3.8-27b supports native Vision for posters/flyers!)
     if (!parsedData && groqKey) {
       const groqModelsToTry = imageUrl
         ? [
-            { name: "meta-llama/llama-4-scout-17b-16e-instruct", isVision: true },
-            { name: "meta-llama/llama-4-maverick-17b-128e-instruct", isVision: true }
+            { name: "qwen/qwen3.8-27b", isVision: true }
           ]
         : [
-            { name: "llama-3.3-70b-versatile", isVision: false },
+            { name: "qwen/qwen3.8-27b", isVision: false },
             { name: "openai/gpt-oss-120b", isVision: false },
             { name: "openai/gpt-oss-20b", isVision: false }
           ];
@@ -311,9 +273,11 @@ JSON Schema:
           const payload = {
             model: mObj.name,
             messages: [{ role: "user", content }],
-            temperature: 0.1,
-            response_format: { type: "json_object" }
+            temperature: 0.1
           };
+          if (!mObj.isVision) {
+            payload.response_format = { type: "json_object" };
+          }
 
           const groqRes = await callGroqApi(groqKey, payload);
           if (groqRes && groqRes.choices && groqRes.choices[0] && groqRes.choices[0].message) {
@@ -327,6 +291,41 @@ JSON Schema:
         } catch (groqErr) {
           console.error(`Groq AI (${mObj.name}) extraction failed:`, groqErr.message);
           aiErrors.push(`Groq ${mObj.name}: ${groqErr.message}`);
+        }
+      }
+    }
+
+    // 3. Fallback to Gemini Vision if imageUrl was provided and Groq failed
+    if (imageUrl && !parsedData && geminiKey && base64) {
+      const geminiVisionModels = ["gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.5-pro"];
+      for (const mName of geminiVisionModels) {
+        try {
+          const genAI = new GoogleGenerativeAI(geminiKey);
+          const model = genAI.getGenerativeModel({ model: mName });
+
+          const contentParts = [
+            prompt,
+            {
+              inlineData: {
+                data: base64,
+                mimeType: mimeType
+              }
+            }
+          ];
+          if (text) {
+            contentParts.push(`Additional text reference:\n${text}`);
+          }
+
+          const result = await model.generateContent(contentParts);
+          const responseText = await result.response.text();
+          parsedData = extractJsonFromText(responseText);
+          if (parsedData && (parsedData.destination || parsedData.title)) {
+            console.log(`✅ Gemini Vision (${mName}) successfully extracted trip:`, parsedData.destination);
+            break;
+          }
+        } catch (geminiErr) {
+          console.error(`Gemini Vision (${mName}) extraction failed:`, geminiErr.message);
+          aiErrors.push(`Gemini ${mName}: ${geminiErr.message}`);
         }
       }
     }
