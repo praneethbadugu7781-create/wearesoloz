@@ -75,6 +75,35 @@ async function getAyyapaTrips() {
 }
 
 export default async function AyyapaDevotionalToursPage() {
+  const ayyapaConfig = await fetchPublic("/settings/ayyapa_tours_config", { enabled: true });
+
+  if (ayyapaConfig?.enabled === false) {
+    return (
+      <div className="bg-white min-h-screen text-[#1c1917] flex items-center justify-center px-6 pt-28 pb-20">
+        <div className="max-w-lg w-full text-center bg-stone-50 border border-stone-200/90 rounded-3xl p-8 sm:p-10 space-y-5 shadow-sm">
+          <div className="w-14 h-14 mx-auto rounded-2xl bg-orange-50 border border-orange-200/80 flex items-center justify-center">
+            <Flame className="w-7 h-7 text-[#ea580c]" />
+          </div>
+          <h1 className="font-display text-2xl sm:text-3xl font-bold text-stone-900">
+            Ayyapa Diksha Tours Currently Paused
+          </h1>
+          <p className="text-sm text-stone-600 leading-relaxed">
+            Our Swami Sharanam Ayyapa Diksha Devotional Tours are currently not active on the public schedule. Please check back soon or explore our other upcoming solo &amp; spiritual trips.
+          </p>
+          <div className="pt-2">
+            <Link
+              href="/upcoming-trips"
+              className="inline-flex items-center gap-2 px-6 py-3 rounded-full bg-[#ea580c] hover:bg-orange-700 text-white text-xs font-bold uppercase tracking-wider shadow-md shadow-orange-600/20 transition-all"
+            >
+              <span>Explore Upcoming Trips</span>
+              <ArrowRight className="w-4 h-4" />
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   const tours = await getAyyapaTrips();
 
   return (

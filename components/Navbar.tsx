@@ -20,6 +20,7 @@ export function Navbar() {
   const [showLangMenu, setShowLangMenu] = useState(false);
   const [showMoreMenu, setShowMoreMenu] = useState(false);
   const [navbarEvent, setNavbarEvent] = useState<any>(null);
+  const [showAyyapaTours, setShowAyyapaTours] = useState(true);
 
   useEffect(() => {
     setMounted(true);
@@ -32,13 +33,22 @@ export function Navbar() {
     async function fetchNavbarEvent() {
       try {
         const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
-        const res = await fetch(`${API_URL}/events/navbar-active`);
-        if (res.ok) {
-          const data = await res.json();
+        const [eventRes, ayyapaRes] = await Promise.all([
+          fetch(`${API_URL}/events/navbar-active`).catch(() => null),
+          fetch(`${API_URL}/settings/ayyapa_tours_config`).catch(() => null),
+        ]);
+        if (eventRes && eventRes.ok) {
+          const data = await eventRes.json();
           if (mounted && data && data._id && data.showInNavbar) {
             setNavbarEvent(data);
           } else if (mounted) {
             setNavbarEvent(null);
+          }
+        }
+        if (ayyapaRes && ayyapaRes.ok) {
+          const cfg = await ayyapaRes.json();
+          if (mounted && cfg && typeof cfg.enabled === "boolean") {
+            setShowAyyapaTours(cfg.enabled);
           }
         }
       } catch (e) {
@@ -95,7 +105,7 @@ export function Navbar() {
 
   // Secondary links inside More dropdown
   const secondaryLinks: Array<{ href: string; label: string; badge?: string }> = [
-    { href: "/ayyapa-diksha-devotional-tours", label: "Ayyapa Diksha Tours", badge: "Special" },
+    ...(showAyyapaTours ? [{ href: "/ayyapa-diksha-devotional-tours", label: "Ayyapa Diksha Tours", badge: "Special" }] : []),
     { href: "/events", label: "Community Events", badge: "New" },
     { href: "/farmer-registration", label: "Farmer Trip Registration" },
     { href: "/careers", label: "Careers at SoloZ" },
@@ -103,7 +113,7 @@ export function Navbar() {
 
   const allMobileLinks = [
     ...primaryLinks,
-    { href: "/ayyapa-diksha-devotional-tours", label: "Ayyapa Diksha Tours", isCustom: true },
+    ...(showAyyapaTours ? [{ href: "/ayyapa-diksha-devotional-tours", label: "Ayyapa Diksha Tours", isCustom: true }] : []),
     { href: "/events", label: "Community Events", isCustom: true },
     { href: "/farmer-registration", labelKey: "nav_farmer_trip", defaultLabel: "Farmer Trips" },
     { href: "/careers", labelKey: "nav_careers", defaultLabel: "Careers" },

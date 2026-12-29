@@ -37,6 +37,10 @@ async function getTrips() {
 }
 
 export default async function UpcomingTripsPage() {
-  const tripsList = await getTrips();
-  return <TripsClient initialTrips={tripsList} />;
+  const [tripsList, ayyapaConfig] = await Promise.all([
+    getTrips(),
+    fetchPublic("/settings/ayyapa_tours_config", { enabled: true }),
+  ]);
+  const showAyyapaTours = ayyapaConfig?.enabled !== false;
+  return <TripsClient initialTrips={tripsList} showAyyapaTours={showAyyapaTours} />;
 }

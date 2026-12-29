@@ -49,6 +49,21 @@ const router = express.Router();
 // All admin routes require authentication
 router.use(requireAuth);
 
+// --- Upsert Site Setting by key (e.g., ayyapa_tours_config) ---
+router.put("/settings/:key", async (req, res) => {
+  try {
+    await connectDB();
+    const setting = await SiteSetting.findOneAndUpdate(
+      { key: req.params.key },
+      { key: req.params.key, value: req.body },
+      { upsert: true, new: true }
+    ).lean();
+    res.json(setting.value);
+  } catch (e) {
+    res.status(500).json({ error: e.message });
+  }
+});
+
 // --- ImageKit upload signature ---
 router.post("/upload/signature", (req, res) => {
   try {

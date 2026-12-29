@@ -94,6 +94,10 @@ export default function AdminAyyapaToursPage() {
   const [saving, setSaving] = useState(false);
   const [editingTour, setEditingTour] = useState<any>(null);
 
+  // Public Visibility Toggle State
+  const [isPublicVisible, setIsPublicVisible] = useState(true);
+  const [togglingVisibility, setTogglingVisibility] = useState(false);
+
   // AI Extractor State
   const [showAiImport, setShowAiImport] = useState(false);
   const [aiText, setAiText] = useState("");
@@ -151,8 +155,47 @@ export default function AdminAyyapaToursPage() {
     }
   };
 
+  const loadVisibility = async () => {
+    try {
+      const res = await fetch(`${API_URL}/settings/ayyapa_tours_config`);
+      if (res.ok) {
+        const data = await res.json();
+        if (data && typeof data.enabled === "boolean") {
+          setIsPublicVisible(data.enabled);
+        }
+      }
+    } catch (e) {
+      console.error("Failed to fetch Ayyapa visibility setting:", e);
+    }
+  };
+
+  const handleToggleVisibility = async () => {
+    const nextValue = !isPublicVisible;
+    setTogglingVisibility(true);
+    try {
+      const headers = { ...getAuthHeaders(), "Content-Type": "application/json" };
+      const res = await fetch(`${API_URL}/admin/settings/ayyapa_tours_config`, {
+        method: "PUT",
+        headers,
+        body: JSON.stringify({ enabled: nextValue })
+      });
+      if (!res.ok) throw new Error("Failed to update visibility");
+      setIsPublicVisible(nextValue);
+      toast.success(
+        nextValue
+          ? "Ayyapa Diksha Tours is now VISIBLE on the public website"
+          : "Ayyapa Diksha Tours is now HIDDEN from the public website"
+      );
+    } catch (e: any) {
+      toast.error(e.message || "Failed to update visibility setting");
+    } finally {
+      setTogglingVisibility(false);
+    }
+  };
+
   useEffect(() => {
     loadTours();
+    loadVisibility();
   }, []);
 
   const openCreateModal = () => {
@@ -402,6 +445,40 @@ export default function AdminAyyapaToursPage() {
         </div>
 
         <div className="flex flex-wrap items-center gap-3">
+          {/* Public Website ON/OFF Visibility Toggle */}
+          <button
+            type="button"
+            onClick={handleToggleVisibility}
+            disabled={togglingVisibility}
+            className={`inline-flex items-center gap-3 px-4 py-2 rounded-full border text-xs font-bold transition-all shadow-2xs cursor-pointer ${
+              isPublicVisible
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800 hover:bg-emerald-100/70"
+                : "bg-stone-100 border-stone-200 text-stone-600 hover:bg-stone-200/70"
+            }`}
+            title="Show or hide Ayyapa Diksha Tours on the public website"
+          >
+            <span className="flex items-center gap-1.5">
+              <span
+                className={`w-2 h-2 rounded-full ${
+                  isPublicVisible ? "bg-emerald-500" : "bg-stone-400"
+                }`}
+              />
+              <span>Public Website: {isPublicVisible ? "ON" : "OFF"}</span>
+            </span>
+            <span
+              className={`relative inline-flex h-5 w-9 items-center rounded-full transition-colors ${
+                isPublicVisible ? "bg-emerald-500" : "bg-stone-300"
+              }`}
+            >
+              <span
+                className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white shadow-sm transition-transform ${
+                  isPublicVisible ? "translate-x-4" : "translate-x-1"
+                }`}
+              />
+            </span>
+            {togglingVisibility && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+          </button>
+
           <Link
             href="/ayyapa-diksha-devotional-tours"
             target="_blank"

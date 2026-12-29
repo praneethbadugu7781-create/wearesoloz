@@ -11,6 +11,7 @@ import { isUpcomingTrip } from "@/lib/utils";
 
 interface TripsClientProps {
   initialTrips: any[];
+  showAyyapaTours?: boolean;
 }
 
 const indianStates = [
@@ -147,7 +148,7 @@ const partitionTripsByMonth = (tripsList: any[]) => {
   return groups;
 };
 
-export default function TripsClient({ initialTrips = [] }: TripsClientProps) {
+export default function TripsClient({ initialTrips = [], showAyyapaTours = true }: TripsClientProps) {
   const { t, locale } = useLanguage();
   
   const translateMonthToTelugu = (monthStr: string) => {
@@ -176,7 +177,9 @@ export default function TripsClient({ initialTrips = [] }: TripsClientProps) {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [subView, setSubView] = useState<"all" | "months">("all");
 
-  const categoriesList = ["All", "Ayyapa Diksha", "Temples", "Treks", "Adventure"];
+  const categoriesList = showAyyapaTours
+    ? ["All", "Ayyapa Diksha", "Temples", "Treks", "Adventure"]
+    : ["All", "Temples", "Treks", "Adventure"];
 
   const checkMatchesCategory = (t: any, catName: string) => {
     if (catName === "All") return true;
