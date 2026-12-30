@@ -118,13 +118,13 @@ export default function TripsHeroSlider({ trips }: TripsHeroSliderProps) {
     visible: {
       opacity: 1,
       transition: {
-        staggerChildren: 0.08,
-        delayChildren: 0.1,
+        staggerChildren: 0.05,
+        delayChildren: 0.04,
       },
     },
     exit: {
       opacity: 0,
-      transition: { duration: 0.3 }
+      transition: { duration: 0.15 }
     }
   };
 
@@ -144,7 +144,7 @@ export default function TripsHeroSlider({ trips }: TripsHeroSliderProps) {
 
   return (
     <LayoutGroup id="hero-slider">
-      <section className="relative h-screen w-full bg-stone-950 overflow-hidden select-none">
+      <section className="relative min-h-[620px] h-[100svh] w-full bg-stone-950 overflow-hidden select-none">
         
         {/* 1. White entrance reveal cover */}
         <motion.div
@@ -161,7 +161,7 @@ export default function TripsHeroSlider({ trips }: TripsHeroSliderProps) {
               key={activeIndex} // resets the animation on active slide change
               initial={{ scaleX: 0 }}
               animate={{ scaleX: 1 }}
-              transition={{ duration: 4, ease: "linear" }}
+              transition={{ duration: 6, ease: "linear" }}
               style={{ originX: 0 }}
               className="h-full bg-[#ea580c]"
               onAnimationComplete={handleNext}
@@ -196,9 +196,8 @@ export default function TripsHeroSlider({ trips }: TripsHeroSliderProps) {
               className="absolute inset-0 w-full h-full bg-cover bg-center"
               style={{ backgroundImage: `url(${getOptimizedImageUrl(activeTrip.image, 1200)})` }}
             >
-              {/* Dual gradient overlays for mobile */}
-              <div className="absolute inset-0 bg-stone-950/65" />
-              <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-950/80 to-black/40" />
+              {/* Balanced cinematic gradient overlay for crisp mobile photo & text contrast */}
+              <div className="absolute inset-0 bg-gradient-to-t from-black/90 via-black/40 to-black/35" />
             </motion.div>
           </AnimatePresence>
         </div>
@@ -499,41 +498,28 @@ export default function TripsHeroSlider({ trips }: TripsHeroSliderProps) {
               </div>
             </div>
 
-            {/* Mobile / Tablet Controls (Centered at bottom) */}
-            <div className="absolute bottom-5 sm:bottom-8 left-1/2 -translate-x-1/2 z-30 flex xl:hidden items-center gap-5 bg-black/50 backdrop-blur-md px-5 py-2 rounded-full border border-white/15">
+            {/* Mobile / Tablet Controls (Positioned bottom-left, clear of SoloZ AI chat button) */}
+            <div className="absolute bottom-4 left-4 z-30 flex xl:hidden items-center gap-3 bg-black/55 backdrop-blur-md px-3.5 py-1.5 rounded-full border border-white/20 shadow-lg">
               <button
                 onClick={handlePrev}
-                className="w-10 h-10 rounded-full border border-white/20 text-white flex items-center justify-center active:scale-90 transition-all pointer-events-auto"
+                className="w-8 h-8 rounded-full border border-white/25 text-white flex items-center justify-center active:scale-90 transition-all pointer-events-auto"
                 aria-label="Previous Trip"
               >
-                <ArrowLeft className="w-4 h-4" />
+                <ArrowLeft className="w-3.5 h-3.5" />
               </button>
-              
-              <div className="flex items-center gap-1.5 text-white/60 text-xs font-bold uppercase tracking-wider min-w-[45px] justify-center">
-                <div className="relative w-6 h-8 overflow-hidden flex items-center justify-center">
-                  <AnimatePresence mode="popLayout">
-                    <motion.span
-                      key={activeIndex}
-                      initial={{ y: 15, opacity: 0 }}
-                      animate={{ y: 0, opacity: 1 }}
-                      exit={{ y: -15, opacity: 0 }}
-                      transition={{ duration: 0.35, ease: "easeInOut" }}
-                      className="absolute text-white text-base font-extrabold"
-                    >
-                      {activeIndex + 1}
-                    </motion.span>
-                  </AnimatePresence>
-                </div>
-                <span className="text-white/40 font-semibold">/</span>
-                <span className="font-semibold text-white/85">{featuredTrips.length}</span>
+
+              <div className="flex items-center gap-1 text-white/70 text-xs font-bold tracking-wider min-w-[36px] justify-center tabular-nums">
+                <span className="text-white text-sm font-extrabold">{activeIndex + 1}</span>
+                <span className="text-white/40">/</span>
+                <span className="text-white/85">{featuredTrips.length}</span>
               </div>
 
               <button
                 onClick={handleNext}
-                className="w-10 h-10 rounded-full border border-white/20 text-white flex items-center justify-center active:scale-90 transition-all pointer-events-auto"
+                className="w-8 h-8 rounded-full border border-white/25 text-white flex items-center justify-center active:scale-90 transition-all pointer-events-auto"
                 aria-label="Next Trip"
               >
-                <ArrowRight className="w-4 h-4" />
+                <ArrowRight className="w-3.5 h-3.5" />
               </button>
             </div>
           </>

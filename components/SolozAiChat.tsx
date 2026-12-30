@@ -143,7 +143,7 @@ export default function SolozAiChat() {
       {!isOpen && (
         <div className="relative group">
           {showNotification && (
-            <div className="absolute right-0 bottom-14 sm:bottom-16 bg-stone-900 text-white text-[11px] font-semibold py-1.5 px-3.5 rounded-xl shadow-2xl border border-stone-800 whitespace-nowrap animate-bounce flex items-center gap-1.5 font-sans">
+            <div className="hidden sm:flex absolute right-0 bottom-16 bg-stone-900 text-white text-[11px] font-semibold py-1.5 px-3.5 rounded-xl shadow-2xl border border-stone-800 whitespace-nowrap animate-bounce items-center gap-1.5 font-sans">
               <span>Chat with SoloZ AI</span>
               <button 
                 onClick={(e) => { e.stopPropagation(); setShowNotification(false); }}
@@ -174,7 +174,7 @@ export default function SolozAiChat() {
 
       {/* Floating Chat Dialog Window */}
       {isOpen && (
-        <div className="w-[340px] sm:w-[385px] h-[520px] bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border border-stone-200/80 flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-300">
+        <div className="w-[calc(100vw-2rem)] max-w-[385px] h-[72dvh] max-h-[520px] bg-white/95 backdrop-blur-md rounded-3xl shadow-2xl border border-stone-200/80 flex flex-col overflow-hidden animate-in slide-in-from-bottom-5 duration-300">
           
           {/* Header Card */}
           <div className="bg-stone-900 text-white p-4 flex items-center justify-between border-b border-stone-800">

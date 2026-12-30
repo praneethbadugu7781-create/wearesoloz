@@ -22,13 +22,13 @@ export default function Footer() {
       <div className="absolute top-0 left-1/4 w-[600px] h-[500px] bg-gradient-to-br from-[#ea580c]/3 to-transparent rounded-full blur-[140px] pointer-events-none" />
       <div className="absolute bottom-0 right-1/4 w-[500px] h-[400px] bg-gradient-to-tr from-[#12352d]/5 to-transparent rounded-full blur-[120px] pointer-events-none" />
 
-      <div className="relative max-w-7xl mx-auto px-6 md:px-10 pt-24 pb-12 z-10">
+      <div className="relative max-w-7xl mx-auto px-4 sm:px-6 md:px-10 pt-14 sm:pt-24 pb-10 sm:pb-12 z-10">
         
         {/* Bento Grid Top Section */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-16">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-6 mb-12 sm:mb-16">
           
           {/* Card 1: Brand & Stats */}
-          <div className="lg:col-span-2 rounded-3xl border border-stone-200/60 bg-stone-50/50 p-8 flex flex-col justify-between space-y-8 hover:border-stone-300 hover:bg-stone-50/80 transition-all duration-300 shadow-sm">
+          <div className="lg:col-span-2 rounded-3xl border border-stone-200/60 bg-stone-50/50 p-6 sm:p-8 flex flex-col justify-between space-y-6 sm:space-y-8 hover:border-stone-300 hover:bg-stone-50/80 transition-all duration-300 shadow-sm">
             <div className="space-y-4">
               <div className="flex items-center gap-3.5">
                 <div className="relative">
