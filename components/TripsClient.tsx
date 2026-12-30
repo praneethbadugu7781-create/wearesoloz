@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { Search, CheckCircle2 } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import Reveal, { SectionLabel } from "@/components/Reveal";
@@ -174,6 +174,16 @@ export default function TripsClient({ initialTrips = [], showAyyapaTours = true 
   const [selectedState, setSelectedState] = useState("All");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [subView, setSubView] = useState<"upcoming" | "completed" | "months">("upcoming");
+
+  // Sync URL query params (?q=...&category=...) from Homepage Hero Quick-Finder
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const params = new URLSearchParams(window.location.search);
+    const urlQ = params.get("q");
+    const urlCat = params.get("category");
+    if (urlQ) setQ(urlQ);
+    if (urlCat) setSelectedCategory(urlCat);
+  }, []);
 
   const categoriesList = showAyyapaTours
     ? ["All", "Ayyapa Diksha", "Temples", "Treks", "Adventure"]
