@@ -6,6 +6,7 @@ const imagekit = new ImageKit({
   urlEndpoint: process.env.IMAGEKIT_URL_ENDPOINT
 });
 const { connectDB } = require("../lib/db");
+const { getCache, setCache } = require("../lib/cache");
 const Trip = require("../models/Trip");
 const Destination = require("../models/Destination");
 const Blog = require("../models/Blog");
@@ -24,6 +25,13 @@ const router = express.Router();
 // --- Trips ---
 router.get("/trips", async (req, res) => {
   try {
+    const cacheKey = `trips:${req.query.all || ""}:${req.query.ayyapa || ""}`;
+    const cached = getCache(cacheKey);
+    if (cached) {
+      res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
+      return res.json(cached);
+    }
+
     await connectDB();
     const filter = req.query.all === "true" ? {} : { status: "published" };
     if (req.query.ayyapa === "true") {
@@ -34,7 +42,12 @@ router.get("/trips", async (req, res) => {
         { title: /ayyapa|sabarimala/i }
       ];
     }
-    const trips = await Trip.find(filter).sort({ date: 1 }).lean();
+    const trips = await Trip.find(filter)
+      .select("-participants -comments")
+      .sort({ date: 1 })
+      .lean();
+    setCache(cacheKey, trips, 30000);
+    res.set("Cache-Control", "public, max-age=30, stale-while-revalidate=60");
     res.json(trips);
   } catch (e) {
     res.status(500).json({ error: e.message });
@@ -219,8 +232,15 @@ router.get("/blogs/:slug", async (req, res) => {
 // --- Testimonials ---
 router.get("/testimonials", async (req, res) => {
   try {
+    const cached = getCache("testimonials");
+    if (cached) {
+      res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
+      return res.json(cached);
+    }
     await connectDB();
     const testimonials = await Testimonial.find().sort({ createdAt: -1 }).lean();
+    setCache("testimonials", testimonials, 60000);
+    res.set("Cache-Control", "public, max-age=60, stale-while-revalidate=120");
     res.json(testimonials);
   } catch (e) {
     res.status(500).json({ error: e.message });

@@ -26,14 +26,14 @@ export function getAuthHeaders(): Record<string, string> {
   return token ? { Authorization: `Bearer ${token}` } : {};
 }
 
-/* ───── Public fetch (server-side safe) with timeout ───── */
+/* ───── Public fetch (server-side safe) with ISR caching & timeout ───── */
 export async function fetchPublic(path: string, fallback: any = null, timeoutMs: number = 9000) {
   const controller = new AbortController();
   const id = setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     const res = await fetch(`${API_URL}${path}`, {
-      cache: 'no-store',
+      next: { revalidate: 60 },
       signal: controller.signal,
     });
     clearTimeout(id);

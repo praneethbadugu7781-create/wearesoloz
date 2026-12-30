@@ -6,6 +6,7 @@ const imagekit = new ImageKit({
   urlEndpoint: process.env.IMAGEKIT_URL_ENDPOINT
 });
 const { connectDB } = require("../lib/db");
+const { clearCache } = require("../lib/cache");
 const { requireAuth } = require("../middleware/auth");
 const { GoogleGenerativeAI } = require("@google/generative-ai");
 const https = require("https");
@@ -48,6 +49,18 @@ const router = express.Router();
 
 // All admin routes require authentication
 router.use(requireAuth);
+
+// Auto-clear public read cache whenever admin mutates data
+router.use((req, res, next) => {
+  if (req.method !== "GET") {
+    res.on("finish", () => {
+      if (res.statusCode >= 200 && res.statusCode < 300) {
+        clearCache();
+      }
+    });
+  }
+  next();
+});
 
 // --- Upsert Site Setting by key (e.g., ayyapa_tours_config) ---
 router.put("/settings/:key", async (req, res) => {

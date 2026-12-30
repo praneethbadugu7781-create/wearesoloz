@@ -6,27 +6,38 @@ import { usePathname } from "next/navigation";
 
 export function Preloader() {
   const pathname = usePathname();
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [isSplit, setIsSplit] = useState(false);
 
   useEffect(() => {
-    if (pathname.startsWith("/admin")) {
+    // Never block admin pages, inner routes, or repeat visits in the same session
+    if (pathname !== "/" || pathname.startsWith("/admin")) {
       setLoading(false);
       return;
     }
 
-    // Lock body scroll during preloader animation
+    try {
+      if (sessionStorage.getItem("soloz_intro_seen")) {
+        setLoading(false);
+        return;
+      }
+      sessionStorage.setItem("soloz_intro_seen", "1");
+    } catch {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
     document.body.style.overflow = "hidden";
 
-    // Trigger the split layout animation after the text slides up
     const splitTimer = setTimeout(() => {
       setIsSplit(true);
-    }, 900);
+    }, 220);
 
     const timer = setTimeout(() => {
       setLoading(false);
       document.body.style.overflow = "unset";
-    }, 2600);
+    }, 850);
 
     return () => {
       document.body.style.overflow = "unset";
@@ -35,7 +46,7 @@ export function Preloader() {
     };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (pathname.startsWith("/admin")) return null;
+  if (pathname.startsWith("/admin") || !loading) return null;
 
   return (
     <AnimatePresence>
