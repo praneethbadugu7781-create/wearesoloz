@@ -295,10 +295,10 @@ export default function TripsHeroSlider({ trips }: TripsHeroSliderProps) {
               </div>
 
               {/* Description (Cropped Reveal) */}
-              <div className="trips-slider-description overflow-hidden mb-4 sm:mb-5 md:mb-6 max-w-xl">
+              <div className="trips-slider-description overflow-hidden mb-5 sm:mb-6 max-w-lg">
                 <motion.p
                   variants={textRevealVariants}
-                  className="text-stone-200/90 font-body text-xs sm:text-sm md:text-[15px] leading-relaxed select-text font-normal drop-shadow-sm line-clamp-2 sm:line-clamp-3 md:line-clamp-none"
+                  className="text-stone-200/90 font-body text-xs sm:text-sm md:text-[15px] leading-relaxed select-text font-normal drop-shadow-sm line-clamp-2 sm:line-clamp-3"
                 >
                   {activeTrip.description ||
                     `Explore the untouched beauty of ${activeTrip.destination}. This curated solo-friendly journey includes comfortable sharing accommodations, AC or Non-AC transportation, breakfasts and dinners, alongside guidance from Akhil.`}
@@ -329,48 +329,129 @@ export default function TripsHeroSlider({ trips }: TripsHeroSliderProps) {
           </AnimatePresence>
         </div>
 
-        {/* 5. Thumbnail Card Queue (Desktop / xl screens only) */}
-        <div className="absolute right-20 bottom-24 w-[580px] h-[260px] z-20 pointer-events-none hidden xl:block">
-          <div className="relative w-full h-full">
-            {order.slice(1, 4).map((tripIndex, i) => {
-              const trip = featuredTrips[tripIndex];
-              return (
-                <motion.div
-                  layoutId={`card-${trip.id || trip._id}`}
-                  key={trip.id || trip._id}
-                  className="absolute bottom-0 w-[180px] h-[260px] rounded-2xl bg-cover bg-center shadow-[0_12px_40px_rgba(0,0,0,0.6)] border border-white/20 pointer-events-auto cursor-pointer overflow-hidden group"
-                  style={{
-                    backgroundImage: `url(${getOptimizedImageUrl(trip.image, 600)})`,
-                    left: `${i * 200}px`,
-                  }}
-                  transition={{ type: "spring", stiffness: 150, damping: 22 }}
-                  whileHover={{ y: -10, transition: { duration: 0.2 } }}
-                  onClick={() => handleCardClick(tripIndex)}
-                >
-                  {/* Overlay */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-stone-950 via-stone-900/20 to-transparent transition-opacity duration-300 group-hover:via-stone-900/10" />
-                  
-                  {/* Content */}
-                  <div className="absolute bottom-5 left-5 right-5 text-white flex flex-col gap-1">
-                    <span className="w-6 h-1 bg-[#ea580c] rounded-full" />
-                    <span className="text-[10px] uppercase tracking-wider text-orange-200 font-extrabold leading-none">
-                      {trip.state}
-                    </span>
-                    <span className="font-display font-black text-sm uppercase truncate leading-tight mt-0.5">
-                      {trip.destination}
-                    </span>
-                  </div>
-                </motion.div>
-              );
-            })}
+        {/* 5. 3D Fanned Card Deck (Desktop / xl screens only) */}
+        {featuredTrips.length > 1 && (
+          <div className="absolute right-24 bottom-24 z-20 hidden xl:flex items-end justify-end pointer-events-none">
+            <div className="relative w-[420px] h-[330px] flex items-end justify-end group/deck [perspective:1200px]">
+              {/* Subtle frosted depth backing card when only 1 preview card exists so the 3D deck silhouette stays rich */}
+              {order.slice(1, 4).length === 1 && (
+                <div
+                  aria-hidden="true"
+                  className="absolute right-6 bottom-2 w-[235px] h-[315px] rounded-[26px] bg-white/[0.06] border border-white/15 backdrop-blur-md shadow-[0_20px_50px_rgba(0,0,0,0.45)] -rotate-[8deg] translate-x-6 -translate-y-1 transition-transform duration-500 group-hover/deck:-rotate-[12deg] group-hover/deck:translate-x-10"
+                />
+              )}
+
+              {order.slice(1, 4).map((tripIndex, i) => {
+                const trip = featuredTrips[tripIndex];
+                const isFront = i === 0;
+                const zIndex = 30 - i * 10;
+
+                // Natural 3D fan offsets (front card prominent on right, trailing cards fanned slightly behind to the left)
+                const baseX = i === 0 ? 0 : i === 1 ? -115 : -215;
+                const baseY = i === 0 ? 0 : i === 1 ? 14 : 28;
+                const baseRotate = i === 0 ? 2 : i === 1 ? -5 : -11;
+                const baseScale = i === 0 ? 1 : i === 1 ? 0.93 : 0.86;
+
+                const formattedPrice = trip.price
+                  ? (() => {
+                      const num = parseFloat(trip.price.toString().replace(/[^0-9.]/g, ""));
+                      return !isNaN(num) ? `₹${num.toLocaleString("en-IN")}` : (trip.price.startsWith("₹") ? trip.price : `₹${trip.price}`);
+                    })()
+                  : "";
+
+                return (
+                  <motion.div
+                    layoutId={`card-${trip.id || trip._id}`}
+                    key={trip.id || trip._id}
+                    style={{ zIndex }}
+                    initial={false}
+                    animate={{
+                      x: baseX,
+                      y: baseY,
+                      rotate: baseRotate,
+                      scale: baseScale,
+                    }}
+                    whileHover={{
+                      y: baseY - 18,
+                      rotate: 0,
+                      scale: isFront ? 1.04 : 0.98,
+                      zIndex: 45,
+                      transition: { type: "spring", stiffness: 260, damping: 20 },
+                    }}
+                    transition={{ type: "spring", stiffness: 150, damping: 22 }}
+                    onClick={() => handleCardClick(tripIndex)}
+                    className={`absolute right-0 bottom-0 w-[240px] h-[320px] rounded-[26px] p-1.5 backdrop-blur-md pointer-events-auto cursor-pointer group transition-shadow duration-300 ${
+                      isFront
+                        ? "bg-white/15 ring-1 ring-white/35 shadow-[0_26px_65px_rgba(0,0,0,0.7)]"
+                        : "bg-white/10 ring-1 ring-white/20 shadow-[0_18px_45px_rgba(0,0,0,0.6)] opacity-90 hover:opacity-100"
+                    }`}
+                  >
+                    {/* Inner Poster Container */}
+                    <div className="relative w-full h-full rounded-[20px] overflow-hidden bg-stone-900">
+                      <div
+                        className="absolute inset-0 bg-cover bg-center transition-transform duration-700 group-hover:scale-110"
+                        style={{ backgroundImage: `url(${getOptimizedImageUrl(trip.image, 700)})` }}
+                      />
+
+                      {/* Rich Editorial Contrast Scrim */}
+                      <div className="absolute inset-0 bg-gradient-to-t from-black/95 via-black/35 to-black/25" />
+
+                      {/* Top Glass Pills: UP NEXT + Price */}
+                      <div className="absolute top-3 left-3 right-3 flex items-center justify-between gap-2">
+                        {isFront ? (
+                          <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-black/55 backdrop-blur-md border border-white/20 text-[9px] font-extrabold uppercase tracking-[0.18em] text-white shadow-sm">
+                            <span className="w-1.5 h-1.5 rounded-full bg-[#ea580c] animate-pulse" />
+                            Up Next
+                          </span>
+                        ) : (
+                          <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-black/45 backdrop-blur-md border border-white/15 text-[9px] font-bold uppercase tracking-widest text-white/80">
+                            0{i + 1}
+                          </span>
+                        )}
+
+                        {formattedPrice && (
+                          <span className="px-2.5 py-1 rounded-full bg-white/95 text-stone-950 text-[10px] font-extrabold tracking-tight shadow-md">
+                            {formattedPrice}
+                          </span>
+                        )}
+                      </div>
+
+                      {/* Bottom Details */}
+                      <div className="absolute bottom-3.5 left-3.5 right-3.5 text-white flex flex-col gap-1.5">
+                        <div className="flex items-center gap-2">
+                          <span className="w-5 h-[2px] bg-[#ea580c] rounded-full" />
+                          <span className="text-[9.5px] uppercase tracking-[0.18em] text-orange-300 font-extrabold truncate">
+                            {trip.state}
+                          </span>
+                        </div>
+
+                        <div className="font-display font-semibold text-lg leading-tight text-white line-clamp-2 drop-shadow-sm">
+                          {getTitleParts(trip.destination).main}
+                        </div>
+
+                        <div className="flex items-center justify-between pt-2 mt-1 border-t border-white/15">
+                          <span className="inline-flex items-center gap-1 text-[10.5px] font-medium text-stone-200">
+                            <Clock className="w-3 h-3 text-orange-400 shrink-0" />
+                            {trip.duration || "Curated Trip"}
+                          </span>
+                          <span className="w-7 h-7 rounded-full bg-white/15 group-hover:bg-[#ea580c] border border-white/25 group-hover:border-[#ea580c] flex items-center justify-center transition-all duration-300">
+                            <ArrowRight className="w-3.5 h-3.5 text-white transition-transform duration-300 group-hover:translate-x-0.5" />
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+                  </motion.div>
+                );
+              })}
+            </div>
           </div>
-        </div>
+        )}
 
         {/* 6. Pagination Controls (Desktop & Mobile responsive) */}
         {featuredTrips.length > 1 && (
           <>
-            {/* Desktop Controls (Aligned with Thumbnails) */}
-            <div className="absolute bottom-12 right-20 z-30 hidden xl:flex items-center gap-6">
+            {/* Desktop Controls (Shifted cleanly away from bottom-right SoloZ AI Chat widget) */}
+            <div className="absolute bottom-9 right-28 z-30 hidden xl:flex items-center gap-5 bg-black/40 backdrop-blur-md px-5 py-2.5 rounded-full border border-white/15 shadow-lg">
               <div className="flex gap-3">
                 <button
                   onClick={handlePrev}
